@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useUsers, useEvents, useRealtimeNotifications, useNotificationHistory, useActivityLogs, Announcement } from '@/lib/hooks';
-import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 import AdminPasswordManager from '@/components/AdminPasswordManager';
 import type { User } from '@/lib/store';
@@ -56,81 +55,21 @@ export default function AdminDashboard({ user }: { user: User }) {
   });
 
   useEffect(() => {
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-
     const fetchStats = async () => {
       try {
-        if (!supabase) return;
-
-        const [usersResult, eventsResult, pendingResult, pendingEventsResult, certificatesResult] = await Promise.all([
-          supabase.from('users').select('id', { count: 'exact', head: true }),
-          supabase.from('events').select('id', { count: 'exact', head: true }).eq('approval_status', 'approved'),
-          supabase.from('users').select('id', { count: 'exact', head: true }).eq('is_verified', false),
-          supabase.from('events').select('id', { count: 'exact', head: true }).eq('approval_status', 'pending'),
-          supabase.from('certificates').select('id', { count: 'exact', head: true }),
-        ]);
-
-        setStats({
-          totalMembers: usersResult.count || 0,
-          activeEvents: eventsResult.count || 0,
-          pendingApprovals: pendingResult.count || 0,
-          pendingEventApprovals: pendingEventsResult.count || 0,
-          totalCertificates: certificatesResult.count || 0,
-        });
+        const response = await fetch('/api/admin/dashboard-stats', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load dashboard statistics');
+        setStats(payload.stats);
       } catch (error) {
         console.error('Error fetching admin dashboard stats:', error);
       }
     };
 
-    const scheduleStatsRefresh = () => {
-      if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void fetchStats(); }, 250);
-    };
-
-    fetchStats();
-
-    // Set up real-time subscriptions to update stats when data changes
-    if (!supabase) return;
-
-    const certificatesSubscription = supabase
-      .channel('certificates-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'certificates' },
-        () => {
-          scheduleStatsRefresh();
-        }
-      )
-      .subscribe();
-
-    const usersSubscription = supabase
-      .channel('users-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'users' },
-        () => {
-          scheduleStatsRefresh();
-        }
-      )
-      .subscribe();
-
-    const eventsSubscription = supabase
-      .channel('events-changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'events' },
-        () => {
-          scheduleStatsRefresh();
-        }
-      )
-      .subscribe();
-
-    // Cleanup subscriptions on unmount
+    void fetchStats();
+    const refreshTimer = window.setInterval(() => void fetchStats(), 30_000);
     return () => {
-      if (refreshTimer) clearTimeout(refreshTimer);
-      certificatesSubscription.unsubscribe();
-      usersSubscription.unsubscribe();
-      eventsSubscription.unsubscribe();
+      window.clearInterval(refreshTimer);
     };
   }, []);
 
@@ -208,16 +147,10 @@ export default function AdminDashboard({ user }: { user: User }) {
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
-        if (!supabase) return;
-
-        const { data, error } = await supabase
-          .from('announcements')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(3);
-
-        if (error) throw error;
-        setAnnouncements(data || []);
+        const response = await fetch('/api/public/announcements');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load announcements');
+        setAnnouncements((payload.announcements || []).slice(0, 3));
       } catch (err) {
         console.error('Error fetching announcements:', err);
       }

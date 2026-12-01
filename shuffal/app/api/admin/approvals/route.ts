@@ -59,6 +59,30 @@ export async function POST(request: Request) {
   }
 }
 
+export async function GET(request: Request) {
+  try {
+    const supabase = getSupabase();
+    if (!supabase) return Response.json({ error: 'Supabase not configured' }, { status: 503 });
+
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin', 'faculty'])) {
+      return Response.json({ error: 'Only a verified admin or faculty user can review pending members' }, { status: 403 });
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, cse_id, name, email, year, role, department, profile_image_url, admission_year, phone, bio, is_verified, created_at')
+      .eq('is_verified', false)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    return Response.json({ users: data || [] }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    console.error('Pending member list error:', error);
+    return Response.json({ error: 'Could not load pending members' }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: Request) {
   try {
     const { userIds: requestedUserIds } = await request.json();

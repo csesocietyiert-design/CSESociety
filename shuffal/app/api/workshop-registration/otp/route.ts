@@ -8,6 +8,7 @@ import {
 } from '@/lib/event-registration-server';
 import { WORKSHOP_REGISTRATION } from '@/lib/workshop-registration';
 import { getWorkshopRegistrationClosesAt } from '@/lib/workshop-registration-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 function getEmailFailureMessage(error: unknown): string {
   if (!(error instanceof Error)) return 'Email delivery failed. Please contact the event organisers.';
@@ -32,6 +33,9 @@ function getEmailFailureMessage(error: unknown): string {
 }
 
 export async function POST(request: Request) {
+  const ipLimited = await enforceRateLimits(request, 'workshop-registration.otp', [rateLimitIp(10, 900)]);
+  if (ipLimited) return ipLimited;
+
   let supabase;
   try {
     supabase = createEventSupabase();
@@ -95,6 +99,11 @@ export async function POST(request: Request) {
   } else {
     return NextResponse.json({ error: 'Choose a valid participant category.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'workshop-registration.otp', [
+    rateLimitIdentifier(`${category}:${identifier}`, 3, 900),
+  ]);
+  if (limited) return limited;
 
   const { data: existing } = await supabase
     .from('workshop_registrations')

@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { OAuth2Client } from 'google-auth-library';
 import { createSessionCookie } from '@/lib/session';
 import { getTrustedUserRole } from '@/lib/role-claims';
+import { enforceRateLimits, rateLimitIp } from '@/lib/rate-limit';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
         { status: 503 }
       );
     }
+
+    const limited = await enforceRateLimits(request, 'auth.google', [rateLimitIp(20, 900)]);
+    if (limited) return limited;
 
     const body = await request.json();
     const credential = typeof body?.credential === 'string' ? body.credential.trim() : '';

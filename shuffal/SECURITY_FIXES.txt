@@ -1,0 +1,147 @@
+CSE SOCIETY WEBSITE - SECURITY HARDENING
+========================================
+
+Document status
+---------------
+This document records implemented changes and the remaining work. It does not
+certify that the whole website is secure or that a complete security audit has
+been performed.
+
+The application changes were pushed to GitHub in commit cb120da:
+"Solved hack: harden authorization".
+
+1. COMPLETED SECURITY FIXES
+---------------------------
+
+Database protection - public.users (migration 048)
+- Enabled Row Level Security (RLS).
+- Revoked anon and authenticated INSERT, UPDATE, and DELETE privileges.
+- Limited browser-readable columns; password_hash is not readable by anon.
+- Added a trigger to block unprivileged changes to role and is_verified.
+- Created public.user_role_assignments as a server-role-only role source.
+- The database owner ran migration 048 and verified:
+  RLS enabled: true
+  Role table exists: true
+  Privilege trigger exists: true
+  anon can insert: false
+  anon can update: false
+  anon can read password_hash: false
+
+Server-side role and session validation
+- Password and Google login resolve roles through the protected
+  user_role_assignments table.
+- Sensitive APIs use the signed session cookie to identify the requester and
+  check the role server-side, instead of trusting browser-supplied admin IDs
+  or user IDs.
+- This includes member approvals and pending-account deletion, password
+  management, certificate creation/deletion, and role-gated event, finance,
+  attendance, resource, membership-card, notification, and related routes.
+- Related browser requests no longer send identity fields as authorization
+  credentials.
+
+Existing accounts
+- No existing account rows or passwords were changed by these code changes.
+- Supabase Auth migration was not performed, to preserve the existing login
+  and password flow.
+
+Validation
+- TypeScript check passed: npx tsc --noEmit
+- Targeted ESLint checks for server-side authorization changes passed.
+- Broader linting still reports existing errors in other files.
+
+2. PRIORITY FOLLOW-UP ACTION PLAN
+---------------------------------
+
+Priority 1 - Lock down public application tables [CODE READY - APPLY MIGRATION]
+
+Migration 049 enables RLS on public application tables, revokes browser-role
+table, view, function, and sequence privileges, and grants the server service
+role the access used by the application's server routes. Existing table
+policies are replaced with explicit deny-all policies for anon and
+authenticated. Extension-owned tables and functions are excluded.
+Browser UI reads that were needed by the site now use server routes; public
+events and announcements are exposed through read-only, scoped endpoints.
+
+Run supabase/migrations/049_lock_down_public_tables_and_rate_limits.sql in the
+Supabase SQL Editor after confirming migration 048 has already run. Until 049
+has run, the new authentication rate limiter intentionally fails closed and
+login, registration, and OTP endpoints can return HTTP 503.
+
+After applying it, verify table coverage and client permissions:
+
+SELECT tablename, rowsecurity
+FROM pg_tables
+WHERE schemaname = 'public'
+ORDER BY tablename;
+
+Also verify that anon and authenticated have no direct table privileges for
+application tables and cannot execute consume_api_rate_limit. App data access
+must go through the checked server APIs; do not restore browser table grants
+to fix a broken UI flow.
+
+Priority 2 - Bootstrap verified staff roles [PENDING]
+
+Only the canonical administrator is bootstrapped in user_role_assignments.
+Verify each authorized office bearer and faculty coordinator against an
+official roster, then add assignments using a privileged server-side
+operation. Never grant roles through a client-accessible endpoint or blindly
+copy unverified values from public.users. Review assignments at the start of
+each academic session.
+
+Until assignments are added, users without one are treated as members by
+role checks. No other staff assignments were added as part of this work.
+
+Priority 3 - Shared rate limiting [CODE READY - APPLY MIGRATION]
+
+Login, Google login, account registration, password-change requests, event and
+workshop registration, and OTP send/verification routes use the shared
+Supabase RPC limiter. Rate-limit keys are HMACed; the database stores no raw
+IP address or account identifier. Limits return HTTP 429 with Retry-After.
+Migration 049 creates the private counter table and server-only RPC. Confirm
+the hosting provider supplies a trusted client-IP header and test these routes
+after applying the migration.
+
+Priority 4 - Verify cookies, HTTPS, secrets, and backups [PENDING]
+
+Cookies and HTTPS
+- Confirm production cookies use HttpOnly, Secure, and SameSite=Lax (or a
+  stricter compatible setting).
+- Confirm HTTPS redirection is enabled at the hosting provider.
+
+Secrets and environment
+- Confirm SUPABASE_SERVICE_ROLE_KEY, session signing secrets, SMTP credentials,
+  and OAuth secrets are server-only and never use a NEXT_PUBLIC_ prefix.
+- Rotate credentials if they were exposed in source control, logs, screenshots,
+  or shared messages.
+
+Backups and recovery
+- Confirm scheduled Supabase backups are enabled.
+- Test an export and restore procedure.
+
+Priority 5 - Incident cleanup and evidence retention [PENDING]
+
+- Review temporary verification/test records, including TEST-001 if it exists.
+  Disable or remove records only after confirming they are unauthorized and
+  preserving any required audit trail.
+- Securely archive relevant Supabase/Vercel logs and the remediation report
+  with access controls and an appropriate retention period. Logs may contain
+  personal data such as IP addresses and User-Agent strings.
+
+3. PRE-DEPLOYMENT SECURITY CHECKLIST
+------------------------------------
+
+[VERIFIED] public.users RLS enabled.
+[VERIFIED] anon cannot INSERT or UPDATE public.users.
+[VERIFIED] anon cannot SELECT password_hash.
+[VERIFIED] Privilege-escalation trigger exists.
+[PENDING]  Migration 049 applied; all application tables have RLS and browser
+           roles have no direct table/sequence privileges.
+[PENDING]  Verified executive/staff roles added to user_role_assignments.
+[PENDING]  Shared rate limiting verified after migration 049 is applied.
+[PENDING]  Production HTTPS and cookie settings confirmed.
+[PENDING]  Exposed secrets rotated and deployment environment checked.
+[PENDING]  Database backups and restore procedure tested.
+[PENDING]  Temporary/test records reviewed and incident logs archived.
+
+The statuses above reflect checks available during this work. Re-run the
+database and deployment checks before treating any pending item as complete.

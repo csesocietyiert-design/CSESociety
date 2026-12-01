@@ -6,6 +6,7 @@ import {
   secureStringEquals,
   TECHNICAL_WORKSHOP_FEEDBACK_EVENT_KEY,
 } from '@/lib/technical-workshop-feedback-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 function isRating(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5;
@@ -40,6 +41,12 @@ export async function POST(request: Request) {
   ) {
     return NextResponse.json({ error: 'Complete the required feedback fields with valid values.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'technical-feedback.submit', [
+    rateLimitIp(10, 3600),
+    rateLimitIdentifier(societyId, 2, 3600),
+  ]);
+  if (limited) return limited;
 
   let supabase: ReturnType<typeof createEventSupabase>;
   try {

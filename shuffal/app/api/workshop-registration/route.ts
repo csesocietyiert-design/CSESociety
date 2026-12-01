@@ -6,6 +6,7 @@ import {
 } from '@/lib/event-registration-server';
 import { WORKSHOP_REGISTRATION } from '@/lib/workshop-registration';
 import { getWorkshopRegistrationClosesAt } from '@/lib/workshop-registration-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 const IERT_BRANCHES = new Set(['CSE', 'IC', 'IP', 'ELECTRICAL', 'MECHANICAL', 'ECE', 'CIVIL']);
 
@@ -14,6 +15,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ipLimited = await enforceRateLimits(request, 'workshop-registration.submit', [rateLimitIp(10, 3600)]);
+  if (ipLimited) return ipLimited;
+
   let supabase;
   try {
     supabase = createEventSupabase();
@@ -130,6 +134,11 @@ export async function POST(request: Request) {
   if (category === 'society') identityKey = `society:${societyId}`;
   if (category === 'iert') identityKey = `iert:${email}`;
   if (category === 'iit_madras') identityKey = `iit_madras:${iitRollNumber}`;
+
+  const limited = await enforceRateLimits(request, 'workshop-registration.submit', [
+    rateLimitIdentifier(identityKey, 5, 3600),
+  ]);
+  if (limited) return limited;
 
   const { data: otp, error: otpError } = await supabase
     .from('workshop_registration_otps')

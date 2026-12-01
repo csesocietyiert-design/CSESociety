@@ -7,6 +7,7 @@ import {
   OTP_VALIDITY_MS,
   sendEventOtp,
 } from '@/lib/event-registration-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 const genericResponse = () => NextResponse.json({
   message: 'If the verified Society ID is eligible, a code has been sent to its registered email.',
@@ -28,6 +29,12 @@ export async function POST(request: Request) {
   if (!/^[A-Z0-9-]{3,20}$/i.test(societyId)) {
     return NextResponse.json({ error: 'Enter a valid Society ID.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'event-registration.otp', [
+    rateLimitIp(10, 900),
+    rateLimitIdentifier(societyId, 3, 900),
+  ]);
+  if (limited) return limited;
 
   let supabase;
   try {

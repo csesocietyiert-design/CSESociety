@@ -1,5 +1,3 @@
-import { supabase } from './supabase';
-
 const SALT_ROUNDS = 10;
 
 export async function hashPassword(password: string): Promise<string> {

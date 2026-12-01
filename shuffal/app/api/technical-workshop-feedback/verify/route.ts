@@ -9,6 +9,7 @@ import {
   secureStringEquals,
   TECHNICAL_WORKSHOP_FEEDBACK_EVENT_KEY,
 } from '@/lib/technical-workshop-feedback-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   let payload: unknown;
@@ -27,6 +28,12 @@ export async function POST(request: Request) {
   if (!/^[A-Z0-9]{7}$/.test(societyId) || !/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: 'The CSE Society ID or verification code is invalid.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'technical-feedback.verify', [
+    rateLimitIp(40, 900),
+    rateLimitIdentifier(societyId, 10, 900),
+  ]);
+  if (limited) return limited;
 
   let supabase: ReturnType<typeof createEventSupabase>;
   try {

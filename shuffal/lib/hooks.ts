@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { supabase } from './supabase';
 
 export interface User {
   id: string;
@@ -137,17 +136,10 @@ export function useUsers() {
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        if (!supabase) {
-          setError('Supabase not configured');
-          return;
-        }
-        const { data, error: err } = await supabase
-          .from('users')
-          .select('id, cse_id, name, email, year, role, department, profile_image_url, admission_year, phone, bio, is_verified, created_at')
-          .order('created_at', { ascending: false });
-
-        if (err) throw err;
-        setUsers(data || []);
+        const response = await fetch('/api/users', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load users');
+        setUsers(payload.users || []);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error fetching users');
       } finally {
@@ -296,8 +288,6 @@ export function useNotificationsToday(userId: string) {
   useEffect(() => {
     const fetchTodayNotifications = async () => {
       try {
-        if (!supabase) return;
-
         // Fetch all notifications for user and filter in client-side
         const response = await fetch('/api/notifications');
         const payload = await response.json();
@@ -346,19 +336,10 @@ export function useEvents() {
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        if (!supabase) return;
-
-        const { data, error: err } = await supabase
-          .from('events')
-          .select('*')
-          .eq('approval_status', 'approved');
-
-        if (err) {
-          console.error('Error fetching events:', err.message);
-          setEvents([]);
-          return;
-        }
-        setEvents(data || []);
+        const response = await fetch('/api/public/events');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load events');
+        setEvents(payload.events || []);
       } catch (err) {
         console.error('Error fetching events:', err);
         setEvents([]);
@@ -380,15 +361,10 @@ export function useAnnouncements() {
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
-        if (!supabase) return;
-
-        const { data, error: err } = await supabase
-          .from('announcements')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (err) throw err;
-        setAnnouncements(data || []);
+        const response = await fetch('/api/public/announcements');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load announcements');
+        setAnnouncements(payload.announcements || []);
       } catch (err) {
         console.error('Error fetching announcements:', err);
       } finally {
@@ -409,16 +385,10 @@ export function useActivityLogs() {
   useEffect(() => {
     const fetchActivityLogs = async () => {
       try {
-        if (!supabase) return;
-
-        const { data, error: err } = await supabase
-          .from('activity_logs')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(10);
-
-        if (err) throw err;
-        setActivityLogs(data || []);
+        const response = await fetch('/api/admin/activity-logs', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load activity logs');
+        setActivityLogs(payload.activityLogs || []);
       } catch (err) {
         console.error('Error fetching activity logs:', err);
       } finally {
@@ -439,15 +409,10 @@ export function useCertificates(userId: string) {
   useEffect(() => {
     const fetchCertificates = async () => {
       try {
-        if (!supabase) return;
-
-        const { data, error: err } = await supabase
-          .from('certificates')
-          .select('*')
-          .order('date', { ascending: false });
-
-        if (err) throw err;
-        setCertificates(data || []);
+        const response = await fetch('/api/certificates', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load certificates');
+        setCertificates(payload.certificates || []);
       } catch (err) {
         console.error('Error fetching certificates:', err);
       } finally {
@@ -474,16 +439,10 @@ export function usePendingApprovals() {
   useEffect(() => {
     const fetchPendingUsers = async () => {
       try {
-        if (!supabase) return;
-
-        const { data, error: err } = await supabase
-          .from('users')
-          .select('id, cse_id, name, email, year, role, department, profile_image_url, admission_year, phone, bio, is_verified, created_at')
-          .eq('is_verified', false)
-          .order('created_at', { ascending: false });
-
-        if (err) throw err;
-        setPendingUsers(data || []);
+        const response = await fetch('/api/admin/approvals', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load pending approvals');
+        setPendingUsers(payload.users || []);
       } catch (err) {
         console.error('Error fetching pending approvals:', err);
       } finally {
@@ -587,17 +546,12 @@ export function useUserSettings(userId: string) {
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        if (!supabase || !userId) return;
+        if (!userId) return;
 
-        const { data, error: err } = await supabase
-          .from('user_settings')
-          .select('*')
-          .eq('user_id', userId)
-          .limit(2);
-
-        if (err && err.code !== 'PGRST205') throw err;
-        if ((data || []).length > 1) throw new Error('Multiple user settings records found for this user');
-        setSettings(data?.[0] || { theme: getStoredTheme(), notifications_enabled: true });
+        const response = await fetch('/api/user-settings', { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error || 'Could not load user settings');
+        setSettings(payload.settings || { theme: getStoredTheme(), notifications_enabled: true });
       } catch (err) {
         console.error('Error fetching user settings:', err);
       } finally {
@@ -619,14 +573,16 @@ function getStoredTheme() {
 
 export async function updateUserSettings(userId: string, updates: any) {
   try {
-    if (!supabase) return;
-
-    const { error: err } = await supabase
-      .from('user_settings')
-      .update(updates)
-      .eq('user_id', userId);
-
-    if (err) throw err;
+    if (!userId) return false;
+    const response = await fetch('/api/user-settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload?.error || 'Could not update user settings');
+    }
     return true;
   } catch (err) {
     console.error('Error updating user settings:', err);

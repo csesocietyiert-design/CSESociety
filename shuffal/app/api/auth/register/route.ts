@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { hashPassword } from '@/lib/auth-utils';
 import { generateCSEId } from '@/lib/cse-id-utils';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -23,6 +24,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const limited = await enforceRateLimits(request, 'auth.register', [
+      rateLimitIp(10, 3600),
+      rateLimitIdentifier(normalizedEmail, 3, 3600),
+    ]);
+    if (limited) return limited;
+
     // Use service role key for backend queries
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
@@ -38,7 +46,7 @@ export async function POST(request: Request) {
         {
           cse_id: cseId,
           name,
-          email,
+          email: normalizedEmail,
           admission_year: parseInt(admissionYear, 10),
           year: parseInt(currentYear, 10),
           password_hash: passwordHash,

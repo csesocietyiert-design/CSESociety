@@ -15,6 +15,7 @@ import {
   hashEventOtp,
   sendEventRegistrationNotice,
 } from '@/lib/event-registration-server';
+import { enforceRateLimits, rateLimitIp } from '@/lib/rate-limit';
 
 const allowedGames = new Set<EventGame>([...FIRST_HALF_GAMES, ...SECOND_HALF_GAMES]);
 const imageExtensions: Record<string, string> = {
@@ -256,6 +257,9 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Registration details are invalid.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'event-registration.submit', [rateLimitIp(10, 3600)]);
+  if (limited) return limited;
 
   const participantType = body.participantType;
   const session = body.session;

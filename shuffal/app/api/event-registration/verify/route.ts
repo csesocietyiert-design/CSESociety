@@ -7,6 +7,7 @@ import {
   maskEmail,
   secureStringEquals,
 } from '@/lib/event-registration-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   if (!isEventRegistrationOpen()) {
@@ -25,6 +26,12 @@ export async function POST(request: Request) {
   if (!/^[A-Z0-9-]{3,20}$/i.test(societyId) || !/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: 'The Society ID or verification code is invalid.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'event-registration.verify', [
+    rateLimitIp(40, 900),
+    rateLimitIdentifier(societyId, 10, 900),
+  ]);
+  if (limited) return limited;
 
   let supabase;
   try {

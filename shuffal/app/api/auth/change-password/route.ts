@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { hashPassword } from '@/lib/auth-utils';
 import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -25,6 +26,12 @@ export async function POST(request: Request) {
     if (!actor) return Response.json({ error: 'Authentication required' }, { status: 401 });
 
     if (action === 'request') {
+      const limited = await enforceRateLimits(request, 'auth.password-change', [
+        rateLimitIp(10, 900),
+        rateLimitIdentifier(actor.id, 5, 3600),
+      ]);
+      if (limited) return limited;
+
       if (typeof newPassword !== 'string' || newPassword.length < 6) {
         return Response.json({ error: 'A valid new password of at least 6 characters is required' }, { status: 400 });
       }

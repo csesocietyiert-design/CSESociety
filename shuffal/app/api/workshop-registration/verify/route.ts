@@ -7,6 +7,7 @@ import {
   secureStringEquals,
 } from '@/lib/event-registration-server';
 import { getWorkshopRegistrationClosesAt } from '@/lib/workshop-registration-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   let supabase;
@@ -58,6 +59,12 @@ export async function POST(request: Request) {
   if (!identifier || !/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: 'Enter the identity and six-digit code.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'workshop-registration.verify', [
+    rateLimitIp(40, 900),
+    rateLimitIdentifier(`${category}:${identifier}`, 10, 900),
+  ]);
+  if (limited) return limited;
 
   if (category === 'society') {
     const { data: member, error: memberError } = await supabase

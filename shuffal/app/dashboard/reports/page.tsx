@@ -8,7 +8,6 @@ import LayoutWrapper from '@/components/LayoutWrapper';
 import MemberAvatar from '@/components/MemberAvatar';
 import { useAuthStore } from '@/lib/store';
 import { useEvents, useUsers } from '@/lib/hooks';
-import { supabase } from '@/lib/supabase';
 
 export default function ReportsPage() {
   const router = useRouter();
@@ -45,19 +44,24 @@ export default function ReportsPage() {
 
   useEffect(() => {
     const loadReportTotals = async () => {
-      if (!supabase) {
+      try {
+        const [certificatesResponse, notificationsResponse] = await Promise.all([
+          fetch('/api/certificates', { cache: 'no-store' }),
+          fetch('/api/notifications', { cache: 'no-store' }),
+        ]);
+        const [certificatesPayload, notificationsPayload] = await Promise.all([
+          certificatesResponse.json(),
+          notificationsResponse.json(),
+        ]);
+        if (!certificatesResponse.ok) throw new Error(certificatesPayload?.error || 'Could not load certificate count');
+        if (!notificationsResponse.ok) throw new Error(notificationsPayload?.error || 'Could not load notification count');
+        setCertificateCount(certificatesPayload.certificates?.length || 0);
+        setNotificationCount(notificationsPayload.notifications?.length || 0);
+      } catch (error) {
+        console.error('Report totals request failed:', error);
+      } finally {
         setDataLoading(false);
-        return;
       }
-
-      const [certificatesResult, notificationsResponse] = await Promise.all([
-        supabase.from('certificates').select('id', { count: 'exact', head: true }),
-        fetch('/api/notifications'),
-      ]);
-      const notificationsPayload = await notificationsResponse.json();
-      setCertificateCount(certificatesResult.count || 0);
-      setNotificationCount(notificationsPayload.notifications?.length || 0);
-      setDataLoading(false);
     };
 
     loadReportTotals();

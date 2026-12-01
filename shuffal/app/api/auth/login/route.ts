@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { verifyPassword } from '@/lib/auth-utils';
 import { createSessionCookie } from '@/lib/session';
 import { getTrustedUserRole } from '@/lib/role-claims';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -19,6 +20,12 @@ export async function POST(request: Request) {
 
     const rawIdentifier = String(cseId).trim();
     const normalizedIdentifier = rawIdentifier.toLowerCase();
+    const limited = await enforceRateLimits(request, 'auth.login', [
+      rateLimitIp(20, 900),
+      rateLimitIdentifier(normalizedIdentifier, 10, 900),
+    ]);
+    if (limited) return limited;
+
     if (!supabaseUrl || !serviceRoleKey) {
       return Response.json(
         { error: 'Supabase not configured' },

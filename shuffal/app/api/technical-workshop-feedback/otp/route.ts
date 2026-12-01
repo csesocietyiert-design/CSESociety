@@ -8,6 +8,7 @@ import {
   sendTechnicalWorkshopFeedbackOtp,
   TECHNICAL_WORKSHOP_FEEDBACK_EVENT_KEY,
 } from '@/lib/technical-workshop-feedback-server';
+import { enforceRateLimits, rateLimitIdentifier, rateLimitIp } from '@/lib/rate-limit';
 
 const genericResponse = () => NextResponse.json({
   message: 'If this verified Society ID exists, a verification code has been sent to its registered email.',
@@ -29,6 +30,12 @@ export async function POST(request: Request) {
   if (!/^[A-Z0-9]{7}$/.test(societyId)) {
     return NextResponse.json({ error: 'Enter a valid 7-character CSE Society ID.' }, { status: 400 });
   }
+
+  const limited = await enforceRateLimits(request, 'technical-feedback.otp', [
+    rateLimitIp(10, 900),
+    rateLimitIdentifier(societyId, 3, 900),
+  ]);
+  if (limited) return limited;
 
   let supabase: ReturnType<typeof createEventSupabase>;
   try {
