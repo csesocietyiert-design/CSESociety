@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { logActivity } from '@/lib/activity-logger';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -101,11 +102,13 @@ export async function GET(request: Request) {
     if (resolvedUserId) {
       const { data: requestedUser, error: requestedUserError } = await supabase
         .from('users')
-        .select('role')
+        .select('id')
         .eq('id', resolvedUserId)
         .maybeSingle();
       if (requestedUserError) throw requestedUserError;
-      requestedUserIsAdmin = requestedUser?.role === 'admin';
+      requestedUserIsAdmin = requestedUser
+        ? (await getTrustedUserRole(supabase, requestedUser.id)) === 'admin'
+        : false;
     }
     const visibleNotifications = (data || []).filter((notification) =>
       !notification.is_anonymous || notification.sender_id === resolvedUserId || (requestedUserIsAdmin && notification.user_id === resolvedUserId)
@@ -224,12 +227,16 @@ export async function POST(request: Request) {
     });
 
     if (isAnonymous) {
-      const { data: admins, error: adminsError } = await supabase
-        .from('users')
-        .select('id')
-        .eq('role', 'admin')
-        .neq('is_verified', false);
+      const { data: adminRoles, error: adminsError } = await supabase
+        .from('user_role_assignments')
+        .select('user_id')
+        .eq('role', 'admin');
       if (adminsError) throw adminsError;
+      const adminIds = (adminRoles || []).map((assignment) => assignment.user_id);
+      const { data: admins, error: verifiedAdminsError } = adminIds.length
+        ? await supabase.from('users').select('id').in('id', adminIds).eq('is_verified', true)
+        : { data: [], error: null };
+      if (verifiedAdminsError) throw verifiedAdminsError;
       resolvedRecipientIds = (admins || []).map((admin) => admin.id);
       if (resolvedRecipientIds.length === 0) return Response.json({ error: 'No verified admin is available to receive anonymous mail.' }, { status: 503 });
     }
@@ -237,11 +244,12 @@ export async function POST(request: Request) {
     if (recipientType === 'own_year') {
       const { data: senderProfile, error: senderProfileError } = await supabase
         .from('users')
-        .select('role, year, is_verified')
+        .select('id, year, is_verified')
         .eq('id', senderId)
         .maybeSingle();
       if (senderProfileError) throw senderProfileError;
-      if (!senderProfile || !['year_representative', 'yearRep'].includes(senderProfile.role) || senderProfile.is_verified === false || !senderProfile.year) {
+      const senderRole = senderProfile ? await getTrustedUserRole(supabase, senderProfile.id) : '';
+      if (!senderProfile || !['year_representative', 'yearrep'].includes(senderRole.toLowerCase()) || senderProfile.is_verified !== true || !senderProfile.year) {
         return Response.json({ error: 'Only verified year representatives can message their own year.' }, { status: 403 });
       }
       const { data: yearMembers, error: yearMembersError } = await supabase
@@ -259,13 +267,16 @@ export async function POST(request: Request) {
     if (senderId) {
       const { data: senderUser, error: senderCheckError } = await supabase
         .from('users')
-        .select('id, role, is_verified')
+        .select('id, is_verified')
         .eq('id', senderId)
         .maybeSingle();
 
-      if (!senderCheckError && senderUser?.id && senderUser.is_verified !== false && (notificationTeamRoles.has(senderUser.role) || senderUser.role === 'member' || (isAnonymous && senderUser.role !== 'admin'))) {
-        validSenderId = senderUser.id;
-        senderRole = senderUser.role;
+      if (!senderCheckError && senderUser?.id && senderUser.is_verified === true) {
+        const role = await getTrustedUserRole(supabase, senderUser.id);
+        if (notificationTeamRoles.has(role) || role === 'member' || (isAnonymous && role !== 'admin')) {
+          validSenderId = senderUser.id;
+          senderRole = role;
+        }
       }
     }
 
@@ -298,10 +309,18 @@ export async function POST(request: Request) {
     if (isAnonymous) {
       const { data: recipientUsersForAnonymous, error: recipientRoleError } = await supabase
         .from('users')
-        .select('id, role, is_verified')
+        .select('id, is_verified')
         .in('id', resolvedRecipientIds);
       if (recipientRoleError) throw recipientRoleError;
-      const allRecipientsAreAdmins = (recipientUsersForAnonymous || []).length === resolvedRecipientIds.length && (recipientUsersForAnonymous || []).every((recipientUser) => recipientUser.role === 'admin' && recipientUser.is_verified !== false);
+      const { data: recipientRoles, error: recipientAssignmentsError } = await supabase
+        .from('user_role_assignments')
+        .select('user_id')
+        .eq('role', 'admin')
+        .in('user_id', resolvedRecipientIds);
+      if (recipientAssignmentsError) throw recipientAssignmentsError;
+      const adminRecipientIds = new Set((recipientRoles || []).map((assignment) => assignment.user_id));
+      const allRecipientsAreAdmins = (recipientUsersForAnonymous || []).length === resolvedRecipientIds.length
+        && (recipientUsersForAnonymous || []).every((recipientUser) => recipientUser.is_verified === true && adminRecipientIds.has(recipientUser.id));
       if (!allRecipientsAreAdmins) return Response.json({ error: 'Anonymous Mails can only be sent to verified admins.' }, { status: 403 });
     }
     if (recipientType === 'all' && senderRole !== 'admin') {

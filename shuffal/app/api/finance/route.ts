@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { canManageFinanceEntries, canViewPendingFinanceEntries } from '@/lib/finance-access';
-import { getSessionUserId } from '@/lib/session';
+import { getSessionActor } from '@/lib/server-auth';
 import { hasFundsAccess } from '@/lib/bills-access';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -26,16 +26,13 @@ async function signEntryBillLinks(supabase: ReturnType<typeof getClient>, entrie
 }
 
 async function getRequester(request: Request) {
-  const userId = getSessionUserId(request);
-  if (!userId) return { error: Response.json({ error: 'Authentication required' }, { status: 401 }) };
   const supabase = getClient();
-  const { data: user, error } = await supabase.from('users').select('id, role, is_verified').eq('id', userId).maybeSingle();
-  if (error) throw error;
-  const role = String(user?.role || '').trim().toLowerCase();
-  if (!user || user.is_verified === false) {
+  const actor = await getSessionActor(supabase, request);
+  if (!actor) return { error: Response.json({ error: 'Authentication required' }, { status: 401 }) };
+  if (!actor.isVerified) {
     return { error: Response.json({ error: 'You do not have access to society funds' }, { status: 403 }) };
   }
-  return { supabase, user: { ...user, role } };
+  return { supabase, user: { id: actor.id, role: actor.role, is_verified: actor.isVerified } };
 }
 
 function errorMessage(error: unknown) {

@@ -4,6 +4,7 @@ import {
   createEventSupabase,
   TECHNICAL_WORKSHOP_FEEDBACK_EVENT_KEY,
 } from '@/lib/technical-workshop-feedback-server';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const PAGE_SIZE = 500;
 const responseHeaders = { 'Cache-Control': 'no-store' };
@@ -24,14 +25,14 @@ export async function GET(request: Request) {
 
   const { data: admin, error: adminError } = await supabase
     .from('users')
-    .select('role,is_verified')
+    .select('id,is_verified')
     .eq('id', userId)
     .maybeSingle();
   if (adminError) {
     console.error('Feedback export admin lookup failed:', adminError);
     return NextResponse.json({ error: 'Could not verify admin access.' }, { status: 503, headers: responseHeaders });
   }
-  if (!admin || String(admin.role).toLowerCase() !== 'admin' || admin.is_verified !== true) {
+  if (!admin || (await getTrustedUserRole(supabase, admin.id)).toLowerCase() !== 'admin' || admin.is_verified !== true) {
     return NextResponse.json({ error: 'Only verified admins can export feedback responses.' }, { status: 403, headers: responseHeaders });
   }
 

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { usePendingApprovals, verifyUser } from '@/lib/hooks';
-import { supabase } from '@/lib/supabase';
 
 type PendingEvent = {
   id: string;
@@ -50,7 +49,7 @@ export default function PendingApprovalsPage({ user }: any) {
   useEffect(() => {
     const loadPasswordRequests = async () => {
       try {
-        const response = await fetch(`/api/auth/change-password?adminId=${encodeURIComponent(user?.id || '')}`);
+        const response = await fetch('/api/auth/change-password');
         const payload = await response.json();
         if (response.ok) setPasswordRequests(payload.requests || []);
         else setPasswordRequestError(payload.error || 'Could not load password requests');
@@ -125,7 +124,7 @@ export default function PendingApprovalsPage({ user }: any) {
       const response = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId, action, adminId: user?.id }),
+        body: JSON.stringify({ requestId, action }),
       });
       if (response.ok) {
         setPasswordRequests((requests) => requests.filter((request) => request.id !== requestId));
@@ -150,7 +149,7 @@ export default function PendingApprovalsPage({ user }: any) {
     if (!approvalConfirm) return;
     
     setVerifying(approvalConfirm.id);
-    const success = await verifyUser(approvalConfirm.id, user?.id);
+    const success = await verifyUser(approvalConfirm.id);
     if (success) {
       setApprovedUser(approvalConfirm);
       removePendingUser(approvalConfirm.id);
@@ -176,7 +175,7 @@ export default function PendingApprovalsPage({ user }: any) {
       const response = await fetch('/api/admin/approvals', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userIds: deleteConfirm.userIds, adminId: user?.id }),
+        body: JSON.stringify({ userIds: deleteConfirm.userIds }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Could not remove pending accounts');

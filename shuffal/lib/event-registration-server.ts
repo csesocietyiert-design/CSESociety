@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 export const OTP_VALIDITY_MS = 10 * 60_000;
 
@@ -51,7 +52,7 @@ export async function getEventRegistrationManager(request: Request) {
 
   const { data: user, error } = await supabase
     .from('users')
-    .select('id, role, is_verified')
+    .select('id, is_verified')
     .eq('id', userId)
     .maybeSingle();
 
@@ -70,7 +71,7 @@ export async function getEventRegistrationManager(request: Request) {
       error: NextResponse.json({ error: 'A verified dashboard account is required' }, { status: 403 }),
     } satisfies EventRegistrationManagerResult;
   }
-  if (!EVENT_REGISTRATION_MANAGER_ROLES.has(String(user.role).toLowerCase())) {
+  if (!EVENT_REGISTRATION_MANAGER_ROLES.has((await getTrustedUserRole(supabase, user.id)).toLowerCase())) {
     return {
       supabase: null,
       managerId: null,

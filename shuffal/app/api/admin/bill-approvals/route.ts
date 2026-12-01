@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getSessionUserId } from '@/lib/session';
+import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -14,15 +14,9 @@ function getSupabase() {
 
 async function getAdmin(request: Request) {
   const supabase = getSupabase();
-  const userId = getSessionUserId(request);
-  if (!supabase || !userId) return null;
-  const { data: user } = await supabase
-    .from('users')
-    .select('id, role, is_verified')
-    .eq('id', userId)
-    .maybeSingle();
-  if (!user || user.is_verified === false || String(user.role).toLowerCase() !== 'admin') return null;
-  return { supabase, user };
+  if (!supabase) return null;
+  const actor = await getSessionActor(supabase, request);
+  return hasVerifiedRole(actor, ['admin']) ? { supabase, user: actor } : null;
 }
 
 export async function GET(request: Request) {

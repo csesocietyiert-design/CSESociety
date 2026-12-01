@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { logActivity } from '@/lib/activity-logger';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     });
     const { data: creator, error: creatorError } = await supabase
       .from('users')
-      .select('id, role, is_verified')
+      .select('id, is_verified')
       .eq('id', createdBy)
       .maybeSingle();
     if (creatorError) throw creatorError;
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
     if (creator.is_verified === false) {
       return Response.json({ error: 'Your account is not verified.' }, { status: 403 });
     }
-    const role = String(creator?.role || '').trim().toLowerCase();
+    const role = (await getTrustedUserRole(supabase, creator.id)).trim().toLowerCase();
     if (!['admin', 'faculty', 'cultural_secretary', 'technical_secretary'].includes(role)) {
       return Response.json({ error: 'Only admin, faculty, cultural secretary, or technical secretary can add events' }, { status: 403 });
     }
@@ -114,7 +115,7 @@ export async function DELETE(request: Request) {
     });
     const { data: requester, error: requesterError } = await supabase
       .from('users')
-      .select('id, role, is_verified')
+      .select('id, is_verified')
       .eq('id', userId)
       .maybeSingle();
 
@@ -123,8 +124,9 @@ export async function DELETE(request: Request) {
       return Response.json({ error: 'Verified users can remove events' }, { status: 403 });
     }
 
-    const isAdminOrFaculty = ['admin', 'faculty'].includes(String(requester.role).toLowerCase());
-    const isSecretary = ['cultural_secretary', 'technical_secretary'].includes(String(requester.role).toLowerCase());
+    const requesterRole = (await getTrustedUserRole(supabase, requester.id)).toLowerCase();
+    const isAdminOrFaculty = ['admin', 'faculty'].includes(requesterRole);
+    const isSecretary = ['cultural_secretary', 'technical_secretary'].includes(requesterRole);
     let deleteQuery = supabase.from('events').delete().eq('id', eventId);
     if (!isAdminOrFaculty && isSecretary) {
       deleteQuery = deleteQuery.eq('created_by', requester.id).eq('approval_status', 'pending');

@@ -1,10 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { hashPassword } from '@/lib/auth-utils';
+import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const demoAdminId = '70cb33d8-74ec-4bd7-be8c-3230accb9c5b';
-const demoAdminCseId = 'iertcse';
 
 function getSupabase() {
   if (!supabaseUrl || !serviceRoleKey) return null;
@@ -13,44 +12,26 @@ function getSupabase() {
   });
 }
 
-async function findVerifiedAdmin(supabase: ReturnType<typeof getSupabase>, adminId: string) {
-  if (!supabase) return null;
-
-  const { data: admin } = await supabase
-    .from('users')
-    .select('id, role, is_verified')
-    .eq('id', adminId)
-    .maybeSingle();
-
-  if (admin) return admin;
-  if (adminId !== demoAdminId) return null;
-
-  const { data: demoAdmin } = await supabase
-    .from('users')
-    .select('id, role, is_verified')
-    .eq('cse_id', demoAdminCseId)
-    .maybeSingle();
-
-  return demoAdmin;
-}
-
 export async function POST(request: Request) {
   try {
-    const { action = 'request', userId, newPassword, requestId, adminId } = await request.json();
+    const { action = 'request', newPassword, requestId } = await request.json();
     const supabase = getSupabase();
 
     if (!supabase) {
       return Response.json({ error: 'Supabase not configured' }, { status: 500 });
     }
 
+    const actor = await getSessionActor(supabase, request);
+    if (!actor) return Response.json({ error: 'Authentication required' }, { status: 401 });
+
     if (action === 'request') {
-      if (!userId || typeof newPassword !== 'string' || newPassword.length < 6) {
+      if (typeof newPassword !== 'string' || newPassword.length < 6) {
         return Response.json({ error: 'A valid new password of at least 6 characters is required' }, { status: 400 });
       }
 
       const passwordHash = await hashPassword(newPassword);
       const { error } = await supabase.from('password_change_requests').insert({
-        user_id: userId,
+        user_id: actor.id,
         password_hash: passwordHash,
         status: 'pending',
       });
@@ -68,13 +49,11 @@ export async function POST(request: Request) {
       return Response.json({ success: true, status: 'pending' });
     }
 
-    if (!requestId || !adminId || !['approve', 'reject'].includes(action)) {
-      return Response.json({ error: 'Request ID, admin ID, and a valid action are required' }, { status: 400 });
+    if (!requestId || !['approve', 'reject'].includes(action)) {
+      return Response.json({ error: 'Request ID and a valid action are required' }, { status: 400 });
     }
 
-    const admin = await findVerifiedAdmin(supabase, adminId);
-
-    if (!admin || !['admin', 'faculty'].includes(admin.role) || admin.is_verified === false) {
+    if (!hasVerifiedRole(actor, ['admin', 'faculty'])) {
       return Response.json({ error: 'Only a verified admin can review password requests' }, { status: 403 });
     }
 
@@ -99,8 +78,7 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Could not apply password change' }, { status: 500 });
       }
 
-      const passwordChangeLog: { user_id: string; changed_by?: string } = { user_id: changeRequest.user_id };
-      if (admin?.id) passwordChangeLog.changed_by = admin.id;
+      const passwordChangeLog: { user_id: string; changed_by: string } = { user_id: changeRequest.user_id, changed_by: actor.id };
       await supabase.from('password_change_logs').insert(passwordChangeLog);
     }
 
@@ -108,7 +86,7 @@ export async function POST(request: Request) {
       status: action === 'approve' ? 'approved' : 'rejected',
       reviewed_at: new Date().toISOString(),
     };
-    if (admin?.id) reviewValues.reviewed_by = admin.id;
+    reviewValues.reviewed_by = actor.id;
 
     const { error: reviewError } = await supabase
       .from('password_change_requests')
@@ -129,13 +107,11 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const adminId = new URL(request.url).searchParams.get('adminId');
     const supabase = getSupabase();
     if (!supabase) return Response.json({ error: 'Supabase not configured' }, { status: 500 });
-    if (!adminId) return Response.json({ error: 'Admin ID is required' }, { status: 400 });
 
-    const admin = await findVerifiedAdmin(supabase, adminId);
-    if (!admin || !['admin', 'faculty'].includes(admin.role) || admin.is_verified === false) {
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin', 'faculty'])) {
       return Response.json({ error: 'Only a verified admin can view password requests' }, { status: 403 });
     }
 

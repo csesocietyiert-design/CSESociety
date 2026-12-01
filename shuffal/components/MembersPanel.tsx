@@ -233,7 +233,7 @@ export default function MembersPanel({ user, yearScope, hideSorting = false }: {
             <div className="mb-2 flex justify-end">
               <button type="button" onClick={() => setShowPasswordManager(false)} className="border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-300 hover:text-white">Close</button>
             </div>
-            <AdminPasswordManager adminId={user?.id} />
+            <AdminPasswordManager />
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getEventRegistrationManager } from '@/lib/event-registration-server';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const attendanceStatuses = new Set(['registered', 'checked_in', 'no_show']);
 const paymentStatuses = new Set(['verified', 'rejected']);
@@ -103,14 +104,14 @@ export async function DELETE(
 
   const { data: requester, error: requesterError } = await auth.supabase
     .from('users')
-    .select('role')
+    .select('id')
     .eq('id', auth.managerId)
     .maybeSingle();
   if (requesterError) {
     console.error('Event registration delete permission lookup failed:', requesterError);
     return NextResponse.json({ error: 'Could not verify delete permission.' }, { status: 500 });
   }
-  if (String(requester?.role).toLowerCase() !== 'admin') {
+  if (!requester || (await getTrustedUserRole(auth.supabase, requester.id)).toLowerCase() !== 'admin') {
     return NextResponse.json({ error: 'Only admins can cancel event registrations.' }, { status: 403 });
   }
 

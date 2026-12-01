@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 export function getCircularsSupabase(): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -19,14 +20,14 @@ export async function getCircularAdmin(request: Request, supabase: SupabaseClien
 
   const { data: user, error } = await supabase
     .from('users')
-    .select('id, role, is_verified')
+    .select('id, is_verified')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
   if (!user || user.is_verified === false) {
     return { error: 'Authentication required', status: 401 as const };
   }
-  if (user.role !== 'admin') {
+  if ((await getTrustedUserRole(supabase, user.id)).toLowerCase() !== 'admin') {
     return { error: 'Only admins can manage circulars', status: 403 as const };
   }
 

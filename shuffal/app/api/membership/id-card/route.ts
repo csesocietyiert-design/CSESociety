@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -20,11 +21,12 @@ export async function GET(request: Request) {
   const supabase = createClient(supabaseUrl, serviceRoleKey);
   const { data: viewer, error: viewerError } = await supabase
     .from('users')
-    .select('role, year, cse_id')
+    .select('id, year, cse_id')
     .eq('id', viewerId)
     .maybeSingle();
   if (viewerError) return Response.json({ error: viewerError.message }, { status: 500 });
   if (!viewer) return Response.json({ error: 'User not found' }, { status: 404 });
+  const viewerRole = (await getTrustedUserRole(supabase, viewer.id)).toLowerCase();
 
   const { data: target, error: targetError } = await supabase
     .from('users')
@@ -34,10 +36,10 @@ export async function GET(request: Request) {
   if (targetError) return Response.json({ error: targetError.message }, { status: 500 });
   if (!target) return Response.json({ error: 'Member not found' }, { status: 404 });
 
-  const isYearRepresentative = viewer.role === 'year_representative' || viewer.role === 'yearRep';
-  const canViewTarget = allCardRoles.has(viewer.role)
+  const isYearRepresentative = viewerRole === 'year_representative' || viewerRole === 'yearrep';
+  const canViewTarget = allCardRoles.has(viewerRole)
     || (isYearRepresentative && viewer.year === target.year)
-    || (viewer.role === 'member' && viewer.cse_id === target.cse_id);
+    || (viewerRole === 'member' && viewer.cse_id === target.cse_id);
   if (!canViewTarget) return Response.json({ error: 'You are not allowed to view this ID card' }, { status: 403 });
 
   const { data: profile, error: profileError } = await supabase

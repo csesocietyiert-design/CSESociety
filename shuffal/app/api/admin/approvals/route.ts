@@ -1,9 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
+import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const demoAdminId = '70cb33d8-74ec-4bd7-be8c-3230accb9c5b';
-const demoAdminCseId = 'iertcse';
 
 function getSupabase() {
   if (!supabaseUrl || !serviceRoleKey) return null;
@@ -12,37 +11,16 @@ function getSupabase() {
   });
 }
 
-async function findAdmin(supabase: ReturnType<typeof getSupabase>, adminId: string) {
-  if (!supabase) return null;
-
-  const { data: admin } = await supabase
-    .from('users')
-    .select('id, role, is_verified')
-    .eq('id', adminId)
-    .maybeSingle();
-
-  if (admin) return admin;
-  if (adminId !== demoAdminId) return null;
-
-  const { data: demoAdmin } = await supabase
-    .from('users')
-    .select('id, role, is_verified')
-    .eq('cse_id', demoAdminCseId)
-    .maybeSingle();
-
-  return demoAdmin;
-}
-
 export async function POST(request: Request) {
   try {
-    const { userId, adminId } = await request.json();
+    const { userId } = await request.json();
     const supabase = getSupabase();
 
     if (!supabase) return Response.json({ error: 'Supabase not configured' }, { status: 500 });
-    if (!userId || !adminId) return Response.json({ error: 'Member ID and admin ID are required' }, { status: 400 });
+    if (!userId) return Response.json({ error: 'Member ID is required' }, { status: 400 });
 
-    const admin = await findAdmin(supabase, String(adminId));
-    if (!admin || !['admin', 'faculty'].includes(String(admin.role).toLowerCase()) || admin.is_verified === false) {
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin', 'faculty'])) {
       return Response.json({ error: 'Only a verified admin or faculty user can approve members' }, { status: 403 });
     }
 
@@ -61,7 +39,7 @@ export async function POST(request: Request) {
       verified_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
-    if (admin?.id) approvalUpdate.verified_by = admin.id;
+    approvalUpdate.verified_by = actor.id;
 
     const { error: updateError } = await supabase
       .from('users')
@@ -83,19 +61,19 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const { userIds: requestedUserIds, adminId } = await request.json();
+    const { userIds: requestedUserIds } = await request.json();
     const userIds = Array.isArray(requestedUserIds)
       ? [...new Set(requestedUserIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))]
       : [];
     const supabase = getSupabase();
 
     if (!supabase) return Response.json({ error: 'Supabase not configured' }, { status: 500 });
-    if (userIds.length === 0 || !adminId) {
-      return Response.json({ error: 'Pending member IDs and admin ID are required' }, { status: 400 });
+    if (userIds.length === 0) {
+      return Response.json({ error: 'Pending member IDs are required' }, { status: 400 });
     }
 
-    const admin = await findAdmin(supabase, String(adminId));
-    if (!admin || !['admin', 'faculty'].includes(String(admin.role).toLowerCase()) || admin.is_verified === false) {
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin', 'faculty'])) {
       return Response.json({ error: 'Only a verified admin or faculty user can remove pending members' }, { status: 403 });
     }
 

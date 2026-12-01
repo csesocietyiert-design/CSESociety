@@ -5,6 +5,7 @@ import {
 } from '@/lib/event-registration-server';
 import { WORKSHOP_REGISTRATION } from '@/lib/workshop-registration';
 import { getWorkshopRegistrationClosesAt } from '@/lib/workshop-registration-server';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const noCacheHeaders = { 'Cache-Control': 'no-store' };
 
@@ -30,14 +31,14 @@ export async function PATCH(request: Request) {
 
   const { data: user, error: userError } = await auth.supabase
     .from('users')
-    .select('role')
+    .select('id')
     .eq('id', auth.managerId)
     .maybeSingle();
   if (userError) {
     console.error('Workshop deadline admin role lookup failed:', userError);
     return NextResponse.json({ error: 'Could not verify admin permissions.' }, { status: 500, headers: noCacheHeaders });
   }
-  if (!user || String(user.role).toLowerCase() !== 'admin') {
+  if (!user || (await getTrustedUserRole(auth.supabase, user.id)).toLowerCase() !== 'admin') {
     return NextResponse.json({ error: 'Only admins can change the workshop deadline.' }, { status: 403, headers: noCacheHeaders });
   }
 

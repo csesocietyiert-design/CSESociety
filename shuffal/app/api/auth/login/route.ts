@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { verifyPassword } from '@/lib/auth-utils';
 import { createSessionCookie } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -63,13 +64,15 @@ export async function POST(request: Request) {
       );
     }
 
+    const role = await getTrustedUserRole(supabase, data.id);
+
     return Response.json({
       user: {
         id: data.id,
         cseId: data.cse_id,
         name: data.name,
         email: data.email,
-        role: data.role,
+        role,
         year: data.year,
         department: data.department,
         created_at: data.created_at,

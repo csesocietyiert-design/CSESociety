@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { logActivity } from '@/lib/activity-logger';
+import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -15,7 +16,6 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
-    const { userId } = await request.json();
 
     if (!id) {
       return NextResponse.json({ error: 'Certificate ID is required' }, { status: 400 });
@@ -26,8 +26,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'Database not configured' }, { status: 503 });
     }
 
-    const { data: user } = await supabase.from('users').select('role').eq('id', userId).single();
-    if (user?.role !== 'admin') {
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin'])) {
       return NextResponse.json({ error: 'Only admins can remove certificates' }, { status: 403 });
     }
 
@@ -42,6 +42,7 @@ export async function DELETE(
     }
 
     await logActivity(supabase, {
+      userId: actor.id,
       action: 'Certificate Removed',
       description: 'A certificate was removed',
       entityType: 'certificate',

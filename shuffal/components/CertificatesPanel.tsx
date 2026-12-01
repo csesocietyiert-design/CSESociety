@@ -52,8 +52,6 @@ export default function CertificatesPanel() {
     try {
       const response = await fetch(`/api/certificates/${cardId}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user?.id }),
       });
 
       if (!response.ok) {
@@ -71,7 +69,7 @@ export default function CertificatesPanel() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!eventName.trim() || !date || !driveLink.trim() || !user?.id) {
+    if (!eventName.trim() || !date || !driveLink.trim()) {
       return;
     }
 
@@ -83,7 +81,6 @@ export default function CertificatesPanel() {
           eventName: eventName.trim(),
           date,
           driveLink: driveLink.trim(),
-          userId: user.id,
         }),
       });
 

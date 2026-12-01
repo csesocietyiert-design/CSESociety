@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { logActivity } from '@/lib/activity-logger';
+import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -8,11 +9,6 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const supabase = createClient(supabaseUrl, supabaseServiceKey, {
   auth: { persistSession: false },
 });
-
-async function isAdmin(userId: string) {
-  const { data } = await supabase.from('users').select('role').eq('id', userId).single();
-  return data?.role === 'admin';
-}
 
 export async function GET() {
   try {
@@ -59,12 +55,13 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { eventName, date, driveLink, userId } = body;
+    const { eventName, date, driveLink } = body;
 
-    if (!eventName || !date || !driveLink || !userId) {
+    if (!eventName || !date || !driveLink) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
-    if (!(await isAdmin(userId))) {
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin'])) {
       return NextResponse.json({ error: 'Only admins can add certificates' }, { status: 403 });
     }
 
@@ -74,7 +71,7 @@ export async function POST(request: NextRequest) {
         event_name: eventName,
         date,
         drive_link: driveLink,
-        created_by: userId,
+        created_by: actor.id,
       })
       .select()
       .single();
@@ -85,7 +82,7 @@ export async function POST(request: NextRequest) {
     }
 
     await logActivity(supabase, {
-      userId: userId,
+      userId: actor.id,
       action: 'Certificate Added',
       description: `Certificate for ${eventName} was added`,
       entityType: 'certificate',

@@ -113,11 +113,9 @@ export default function ProfileSettingsPanel({ user }: any) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(isAdmin ? {
-          adminId: user?.id,
           targetUserId: user?.id,
           newPassword: passwordData.newPassword,
         } : {
-          userId: user?.id,
           newPassword: passwordData.newPassword,
         }),
       });

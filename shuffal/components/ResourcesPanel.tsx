@@ -21,7 +21,7 @@ export default function ResourcesPanel() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    const response = await fetch('/api/resources', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, userId: user?.id }) });
+    const response = await fetch('/api/resources', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
     const data = await response.json();
     if (!response.ok) { setError(data.error || 'Failed to add resource'); return; }
     setResources((current) => [data.resource, ...current]);

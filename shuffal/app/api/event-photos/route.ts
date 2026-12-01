@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -18,10 +19,10 @@ async function getRequester(request: Request) {
   if (!supabase) return null;
   const { data } = await supabase
     .from('users')
-    .select('id, role, is_verified')
+    .select('id, is_verified')
     .eq('id', userId)
     .maybeSingle();
-  return data;
+  return data ? { ...data, role: await getTrustedUserRole(supabase, data.id) } : null;
 }
 
 export async function GET() {

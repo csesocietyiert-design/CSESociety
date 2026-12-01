@@ -2,15 +2,11 @@ import { createClient } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import { logActivity } from '@/lib/activity-logger';
 import { getSessionUserId } from '@/lib/session';
+import { getSessionActor, hasVerifiedRole } from '@/lib/server-auth';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false } });
-
-async function isAdmin(userId: string) {
-  const { data } = await supabase.from('users').select('role').eq('id', userId).single();
-  return data?.role === 'admin';
-}
 
 async function requireSessionUser(request: Request) {
   const userId = getSessionUserId(request);
@@ -32,7 +28,8 @@ export async function POST(request: NextRequest) {
     const { title, caption, description, resourceUrl, category } = await request.json();
     const userId = await requireSessionUser(request);
     if (!title || !resourceUrl || !userId) return NextResponse.json({ error: 'Title, link, and authentication are required' }, { status: 400 });
-    if (!(await isAdmin(userId))) return NextResponse.json({ error: 'Only admins can add resources' }, { status: 403 });
+    const actor = await getSessionActor(supabase, request);
+    if (!hasVerifiedRole(actor, ['admin'])) return NextResponse.json({ error: 'Only admins can add resources' }, { status: 403 });
 
     const { data, error } = await supabase.from('resources').insert({
       title: title.trim(),
@@ -44,7 +41,7 @@ export async function POST(request: NextRequest) {
     }).select().single();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    await logActivity(supabase, { userId, action: 'Resource Added', description: `${title} was added`, entityType: 'resource', entityId: data.id });
+    await logActivity(supabase, { userId: actor.id, action: 'Resource Added', description: `${title} was added`, entityType: 'resource', entityId: data.id });
     return NextResponse.json({ resource: data }, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'Failed to create resource' }, { status: 500 });

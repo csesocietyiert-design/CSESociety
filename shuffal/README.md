@@ -20,6 +20,11 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## User Role Security
+
+- Apply `supabase/migrations/048_secure_user_roles_and_rls.sql` in the Supabase SQL Editor. It enables RLS on `public.users`, blocks client-side writes and privilege changes, and keeps password hashes out of client-readable columns.
+- Login roles are read from `public.user_role_assignments`, which is accessible only to the privileged server role. The migration bootstraps the canonical administrator; verify and add any other staff role assignments through a privileged server-side operation. Do not copy unverified role values from `public.users`.
+
 ## Society Circulars
 
 - Public circular list: `/circulars`; each published circular has a unique share link at `/circulars/<id>`. PDF files are served through the society domain rather than redirecting to a storage-provider URL.

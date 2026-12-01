@@ -2,10 +2,6 @@
 
 import { useState } from 'react';
 
-interface AdminPasswordManagerProps {
-  adminId: string;
-}
-
 interface TargetUser {
   id: string;
   cse_id: string;
@@ -17,7 +13,7 @@ interface TargetUser {
   is_verified?: boolean;
 }
 
-export default function AdminPasswordManager({ adminId }: AdminPasswordManagerProps) {
+export default function AdminPasswordManager() {
   const [cseId, setCseId] = useState('');
   const [targetUser, setTargetUser] = useState<TargetUser | null>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -36,7 +32,7 @@ export default function AdminPasswordManager({ adminId }: AdminPasswordManagerPr
     setLookupLoading(true);
 
     try {
-      const response = await fetch(`/api/admin/password?adminId=${encodeURIComponent(adminId)}&cseId=${encodeURIComponent(cseId.trim())}`);
+      const response = await fetch(`/api/admin/password?cseId=${encodeURIComponent(cseId.trim())}`);
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not find student');
       setTargetUser(result.user);
@@ -62,7 +58,7 @@ export default function AdminPasswordManager({ adminId }: AdminPasswordManagerPr
       const response = await fetch('/api/admin/password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adminId, targetUserId: targetUser.id, newPassword }),
+        body: JSON.stringify({ targetUserId: targetUser.id, newPassword }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not change password');

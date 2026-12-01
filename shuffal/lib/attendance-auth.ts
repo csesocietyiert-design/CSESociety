@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { getSessionUserId } from '@/lib/session';
+import { getSessionActor } from '@/lib/server-auth';
 
 const attendanceManagerRoles = new Set([
   'general_secretary',
@@ -17,11 +17,6 @@ export type AttendanceActor = {
 export async function getAttendanceActor(
   request: Request
 ): Promise<{ actor: AttendanceActor; error?: never } | { actor?: never; error: NextResponse }> {
-  const userId = getSessionUserId(request);
-  if (!userId) {
-    return { error: NextResponse.json({ error: 'Authentication required' }, { status: 401 }) };
-  }
-
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceRoleKey) {
@@ -31,21 +26,21 @@ export async function getAttendanceActor(
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: user, error } = await supabase
-    .from('users')
-    .select('id, role, is_verified')
-    .eq('id', userId)
-    .maybeSingle();
-
-  if (error) {
+  let actor: Awaited<ReturnType<typeof getSessionActor>>;
+  try {
+    actor = await getSessionActor(supabase, request);
+  } catch (error) {
     console.error('Error verifying attendance user:', error);
     return { error: NextResponse.json({ error: 'Unable to verify user' }, { status: 500 }) };
   }
-  if (!user || user.is_verified === false) {
+  if (!actor) {
+    return { error: NextResponse.json({ error: 'Authentication required' }, { status: 401 }) };
+  }
+  if (!actor.isVerified) {
     return { error: NextResponse.json({ error: 'A verified account is required' }, { status: 403 }) };
   }
 
-  return { actor: { supabase, userId: user.id, role: String(user.role).toLowerCase() } };
+  return { actor: { supabase, userId: actor.id, role: actor.role } };
 }
 
 export function canManageAttendance(role: string) {

@@ -143,7 +143,7 @@ export function useUsers() {
         }
         const { data, error: err } = await supabase
           .from('users')
-          .select('*')
+          .select('id, cse_id, name, email, year, role, department, profile_image_url, admission_year, phone, bio, is_verified, created_at')
           .order('created_at', { ascending: false });
 
         if (err) throw err;
@@ -478,7 +478,7 @@ export function usePendingApprovals() {
 
         const { data, error: err } = await supabase
           .from('users')
-          .select('*')
+          .select('id, cse_id, name, email, year, role, department, profile_image_url, admission_year, phone, bio, is_verified, created_at')
           .eq('is_verified', false)
           .order('created_at', { ascending: false });
 
@@ -634,12 +634,12 @@ export async function updateUserSettings(userId: string, updates: any) {
   }
 }
 
-export async function verifyUser(userId: string, verifiedBy: string) {
+export async function verifyUser(userId: string) {
   try {
     const response = await fetch('/api/admin/approvals', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, adminId: verifiedBy }),
+      body: JSON.stringify({ userId }),
     });
     const payload = await response.json().catch(() => ({}));
 

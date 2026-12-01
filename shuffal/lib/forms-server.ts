@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getSessionUserId } from '@/lib/session';
 import { normalizeFormRole } from '@/lib/forms';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 export interface FormSessionUser {
   id: string;
@@ -27,13 +28,13 @@ export async function getFormSessionUser(
 
   const { data, error } = await supabase
     .from('users')
-    .select('id, role, is_verified')
+    .select('id, is_verified')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
   if (!data || data.is_verified === false) return null;
 
-  return { id: data.id as string, role: normalizeFormRole(String(data.role || '')) };
+  return { id: data.id as string, role: normalizeFormRole(await getTrustedUserRole(supabase, data.id)) };
 }
 
 export function isValidEndDate(value: unknown): value is string {

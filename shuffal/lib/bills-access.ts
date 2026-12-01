@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { getSessionUserId } from '@/lib/session';
+import { getTrustedUserRole } from '@/lib/role-claims';
 
 const billsCookieName = 'cse_bills_access';
 const fundsCookieName = 'cse_funds_access';
@@ -77,12 +78,12 @@ export async function isBillsRequesterMember(request: Request) {
   });
   const { data: user, error } = await supabase
     .from('users')
-    .select('role')
+    .select('id')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
 
-  return String(user?.role || '').trim().toLowerCase() === 'member';
+  return user ? (await getTrustedUserRole(supabase, user.id)).trim().toLowerCase() === 'member' : false;
 }
 
 export function createBillsSupabase() {
