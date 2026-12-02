@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-const SESSION_DURATION_MS = 5 * 60 * 1000;
+const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 
 export type UserRole = 
   | 'admin' 

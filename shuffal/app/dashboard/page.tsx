@@ -81,19 +81,21 @@ export default function DashboardPage() {
   }
 
   const renderDashboard = () => {
-    if (user.role === 'admin' || user.role === 'faculty') {
+    const role = String(user.role || 'member').trim().toLowerCase();
+
+    if (role === 'admin' || role === 'faculty') {
       return <AdminDashboard user={user} />;
     }
-    if (user.role === 'vice_president' || user.role === 'general_secretary' || user.role === 'executive') {
+    if (role === 'vice_president' || role === 'general_secretary' || role === 'executive') {
       return <RoleDashboard user={user} group="executive" />;
     }
-    if (user.role === 'technical_secretary' || user.role === 'cultural_secretary' || user.role === 'secretary') {
+    if (role === 'technical_secretary' || role === 'cultural_secretary' || role === 'secretary') {
       return <RoleDashboard user={user} group="secretary" />;
     }
-    if (user.role === 'year_representative' || user.role === 'yearRep') {
+    if (role === 'year_representative' || role === 'yearrep') {
       return <RoleDashboard user={user} group="year_representative" />;
     }
-    if (user.role === 'treasurer') {
+    if (role === 'treasurer') {
       return <RoleDashboard user={user} group="treasurer" />;
     }
     return <MemberDashboard user={user} />;
