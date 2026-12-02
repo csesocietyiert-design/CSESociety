@@ -11,5 +11,6 @@ export async function getTrustedUserRole(supabase: SupabaseClient, userId: strin
     throw new Error(`Could not validate user role: ${error.message}`);
   }
 
-  return data?.role ?? 'member';
+  const role = data?.role?.trim().toLowerCase();
+  return role === 'yearrep' ? 'year_representative' : role || 'member';
 }
