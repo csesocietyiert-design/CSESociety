@@ -81,15 +81,16 @@ to fix a broken UI flow.
 
 Priority 2 - Bootstrap verified staff roles [PENDING]
 
-Only the canonical administrator is bootstrapped in user_role_assignments.
-Verify each authorized office bearer and faculty coordinator against an
-official roster, then add assignments using a privileged server-side
-operation. Never grant roles through a client-accessible endpoint or blindly
-copy unverified values from public.users. Review assignments at the start of
-each academic session.
+The canonical administrator and the verified General Secretary account
+requested by the site owner are assigned in user_role_assignments through
+privileged server-side operations. Verify all other authorized office bearers
+and faculty coordinators against an official roster, then add their
+assignments using a privileged server-side operation. Never grant roles
+through a client-accessible endpoint or blindly copy unverified values from
+public.users. Review assignments at the start of each academic session.
 
 Until assignments are added, users without one are treated as members by
-role checks. No other staff assignments were added as part of this work.
+role checks. Other staff assignments remain pending.
 
 Priority 3 - Shared rate limiting [CODE READY - APPLY MIGRATION]
 
@@ -142,7 +143,8 @@ Priority 5 - Incident cleanup and evidence retention [PENDING]
 [VERIFIED] Privilege-escalation trigger exists.
 [PENDING]  Migration 049 applied; all application tables have RLS and browser
            roles have no direct table/sequence privileges.
-[PENDING]  Verified executive/staff roles added to user_role_assignments.
+[VERIFIED] Requested General Secretary role assignment added server-side.
+[PENDING]  Remaining verified executive/staff roles added to user_role_assignments.
 [PENDING]  Shared rate limiting verified after migration 049 is applied.
 [PENDING]  Production HTTPS and cookie settings confirmed.
 [PENDING]  Exposed secrets rotated and deployment environment checked.
