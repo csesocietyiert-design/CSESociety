@@ -79,15 +79,15 @@ application tables and cannot execute consume_api_rate_limit. App data access
 must go through the checked server APIs; do not restore browser table grants
 to fix a broken UI flow.
 
-Priority 2 - Bootstrap verified staff roles [PENDING]
+Priority 2 - Bootstrap verified staff roles [VERIFIED FOR PROVIDED ROSTER]
 
-The site-owner-provided CSV roster was checked against database account IDs,
-emails, verification status, and existing role values. All 14 non-member
-accounts in that roster are now represented in user_role_assignments through
-a privileged server-side operation. Existing trusted assignments were left
-unchanged; missing assignments were added. The legacy "yearrep" value is
-normalized to "year_representative" for dashboard routing. Roles not present
-in the verified roster remain unassigned. Never grant roles through a
+The site-owner-provided core-team roster was checked against database account
+IDs, emails, verification status, and existing role values. All 13 listed
+accounts are represented in user_role_assignments through privileged
+server-side operations. Existing trusted assignments were left unchanged;
+missing assignments were added. The legacy "yearrep" value is normalized to
+"year_representative" for dashboard routing. Roles not present in the
+verified roster remain unassigned. Never grant roles through a
 client-accessible endpoint. Review assignments at the start of each academic
 session.
 
@@ -144,7 +144,7 @@ Priority 5 - Incident cleanup and evidence retention [PENDING]
 [VERIFIED] Privilege-escalation trigger exists.
 [PENDING]  Migration 049 applied; all application tables have RLS and browser
            roles have no direct table/sequence privileges.
-[VERIFIED] All 14 verified non-member accounts in the owner-provided roster
+[VERIFIED] All 13 verified accounts in the owner-provided core-team roster
            have matching trusted role assignments.
 [PENDING]  Shared rate limiting verified after migration 049 is applied.
 [PENDING]  Production HTTPS and cookie settings confirmed.
