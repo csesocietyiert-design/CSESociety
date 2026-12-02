@@ -101,6 +101,12 @@ Migration 049 creates the private counter table and server-only RPC. Confirm
 the hosting provider supplies a trusted client-IP header and test these routes
 after applying the migration.
 
+Temporary fallback
+- While migration 049 is pending, the application uses a bounded process-local
+  limiter instead of failing requests with HTTP 503. This is only a recovery
+  fallback: it does not replace the shared Supabase limiter across serverless
+  instances.
+
 Priority 4 - Verify cookies, HTTPS, secrets, and backups [PENDING]
 
 Cookies and HTTPS
