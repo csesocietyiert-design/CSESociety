@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const canViewPrivateDetails = ['admin', 'faculty'].includes(actor.role);
     let usersQuery = supabase
       .from('users')
-      .select('id, cse_id, name, email, year, department, profile_image_url, admission_year, phone, bio, is_verified, created_at')
+      .select('id, cse_id, name, email, year, department, profile_image_url, admission_year, phone, bio, role, is_verified, created_at')
       .order('created_at', { ascending: false });
     if (['year_representative', 'yearrep'].includes(actor.role)) {
       const { data: actorProfile, error: actorProfileError } = await supabase
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
       email: canViewContacts || user.id === actor.id ? user.email : '',
       phone: canViewPrivateDetails ? user.phone : null,
       bio: canViewPrivateDetails ? user.bio : null,
-      role: rolesByUserId.get(user.id) || 'member',
+      role: rolesByUserId.get(user.id) || user.role || 'member',
     }));
 
     return Response.json({ users: result }, { headers: { 'Cache-Control': 'private, no-store' } });

@@ -19,6 +19,11 @@ export const metadata: Metadata = {
   ),
   title: "CSE Society Portal",
   description: "CSE Society Management System",
+  icons: {
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+    apple: "/logo-compact.png",
+  },
   openGraph: {
     title: "CSE Society Portal",
     description: "CSE Society Management System",
