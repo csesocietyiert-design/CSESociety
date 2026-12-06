@@ -158,9 +158,10 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
           <input
             id="certificate-id"
             autoComplete="off"
+            autoCapitalize="characters"
             spellCheck={false}
             value={certificateId}
-            onChange={(event) => setCertificateId(event.target.value)}
+            onChange={(event) => setCertificateId(event.target.value.toUpperCase())}
             placeholder="IERT-CSE-XXXXX"
             className="min-w-0 flex-1 rounded-xl border border-[#36556b] bg-[#0b2740] px-4 py-3 text-white outline-none transition placeholder:text-slate-400 focus:border-sky-300 focus:ring-2 focus:ring-sky-300/20"
           />
