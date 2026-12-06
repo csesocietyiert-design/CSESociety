@@ -25,6 +25,12 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 - Apply `supabase/migrations/048_secure_user_roles_and_rls.sql` in the Supabase SQL Editor. It enables RLS on `public.users`, blocks client-side writes and privilege changes, and keeps password hashes out of client-readable columns.
 - Login roles are read from `public.user_role_assignments`, which is accessible only to the privileged server role. The migration bootstraps the canonical administrator; verify and add any other staff role assignments through a privileged server-side operation. Do not copy unverified role values from `public.users`.
 
+## Certificate Verification
+
+- Public certificate lookup is available at `/certificates`; QR links open `/certificates/<certificate-id>` and display the verified recipient details and issued certificate.
+- Apply `supabase/migrations/050_create_issued_certificates.sql` in the Supabase SQL Editor. It creates a separate `issued_certificates` table and inserts the 70 confirmed issued records. Phone numbers, email addresses, participant IDs, and payment details are not stored in this verification table.
+- Public lookups use the server-side service role and are rate-limited; direct public table access remains disabled by row-level security.
+
 ## Society Circulars
 
 - Public circular list: `/circulars`; each published circular has a unique share link at `/circulars/<id>`. PDF files are served through the society domain rather than redirecting to a storage-provider URL.
