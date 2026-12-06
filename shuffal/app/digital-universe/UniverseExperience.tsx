@@ -739,6 +739,7 @@ export default function UniverseExperience() {
           <div>
             <Link href="/login">Enter portal <b>→</b></Link>
             <Link href="/circulars">View circulars <b>↗</b></Link>
+            <Link href="/certificates">Verify a certificate</Link>
           </div>
         </motion.div>
       </section>

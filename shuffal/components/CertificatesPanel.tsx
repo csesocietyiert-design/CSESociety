@@ -112,7 +112,7 @@ export default function CertificatesPanel() {
         <div>
           <p className="text-sm uppercase tracking-[0.3em] text-blue-300">CSE Society</p>
           <h1 className="mt-2 text-3xl font-bold text-white" style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}>
-            Certificates
+            Certificate Manager
           </h1>
         </div>
 

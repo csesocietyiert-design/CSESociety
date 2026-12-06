@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import MemberAvatar from '@/components/MemberAvatar';
+import CircularPageHeader from '@/components/CircularPageHeader';
 
 type SocietyProfile = {
   name: string;
@@ -35,6 +36,23 @@ type LookupState = {
   error?: string;
 };
 
+async function lookupIssuedCertificate(certificateId: string, signal?: AbortSignal): Promise<LookupState> {
+  const response = await fetch(`/api/public/certificates/${encodeURIComponent(certificateId)}`, {
+    cache: 'no-store',
+    signal,
+  });
+  const body = await response.json() as LookupResponse;
+
+  if (response.status === 404) {
+    return { status: 'not-found', error: 'No issued certificate matches this ID.' };
+  }
+  if (!response.ok || !body.certificate) {
+    throw new Error(body.error || 'Could not verify this certificate.');
+  }
+
+  return { status: 'verified', certificate: body.certificate };
+}
+
 function getDrivePreviewUrl(certificateUrl: string) {
   try {
     const url = new URL(certificateUrl);
@@ -49,31 +67,23 @@ function getDrivePreviewUrl(certificateUrl: string) {
 export default function CertificateVerification({ initialId = '' }: { initialId?: string }) {
   const router = useRouter();
   const [certificateId, setCertificateId] = useState(initialId);
-  const [lookup, setLookup] = useState<LookupState>(
-    initialId.trim() ? { status: 'loading' } : { status: 'idle' }
-  );
+  const [lookup, setLookup] = useState<LookupState>(() => {
+    const normalizedId = initialId.trim().toUpperCase();
+    if (!normalizedId) return { status: 'idle' };
+    if (!/^IERT-CSE-\d{5}$/.test(normalizedId)) {
+      return { status: 'error', error: 'Enter a certificate ID in the format IERT-CSE-12345.' };
+    }
+    return { status: 'loading' };
+  });
+  const isDirectLink = Boolean(initialId.trim());
 
   useEffect(() => {
     const normalizedId = initialId.trim().toUpperCase();
-    if (!normalizedId) return;
+    if (!/^IERT-CSE-\d{5}$/.test(normalizedId)) return;
 
     const controller = new AbortController();
-
-    fetch(`/api/public/certificates/${encodeURIComponent(normalizedId)}`, {
-      cache: 'no-store',
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const body = await response.json() as LookupResponse;
-        if (response.status === 404) {
-          setLookup({ status: 'not-found', error: 'No issued certificate matches this ID.' });
-          return;
-        }
-        if (!response.ok || !body.certificate) {
-          throw new Error(body.error || 'Could not verify this certificate.');
-        }
-        setLookup({ status: 'verified', certificate: body.certificate });
-      })
+    lookupIssuedCertificate(normalizedId, controller.signal)
+      .then(setLookup)
       .catch((lookupError: unknown) => {
         if (lookupError instanceof Error && lookupError.name === 'AbortError') return;
         setLookup({
@@ -85,14 +95,29 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
     return () => controller.abort();
   }, [initialId]);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalizedId = certificateId.trim().toUpperCase();
     if (!/^IERT-CSE-\d{5}$/.test(normalizedId)) {
       setLookup({ status: 'error', error: 'Enter a certificate ID in the format IERT-CSE-12345.' });
       return;
     }
-    router.push(`/certificates/${encodeURIComponent(normalizedId)}`);
+
+    setCertificateId(normalizedId);
+    if (isDirectLink && normalizedId !== initialId.trim().toUpperCase()) {
+      router.push(`/certificates/${encodeURIComponent(normalizedId)}`);
+      return;
+    }
+
+    setLookup({ status: 'loading' });
+    try {
+      setLookup(await lookupIssuedCertificate(normalizedId));
+    } catch (lookupError: unknown) {
+      setLookup({
+        status: 'error',
+        error: lookupError instanceof Error ? lookupError.message : 'Could not verify this certificate.',
+      });
+    }
   };
 
   const certificate = lookup.certificate ?? null;
@@ -106,17 +131,17 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
     .join(' ');
 
   return (
-    <main className="min-h-screen px-4 py-16 sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-10 text-center">
-          <p className="text-sm font-semibold uppercase tracking-[0.3em] text-blue-300">CSE Society - IERT</p>
-          <h1 className="mt-3 text-3xl font-bold text-white sm:text-4xl">Certificate Verification</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-300">
-            Enter the certificate ID or scan its QR code to verify an issued certificate.
-          </p>
-        </div>
+    <main className="min-h-screen w-full flex-1 bg-[#0b2740]">
+      <CircularPageHeader
+        title="Certificate Verification"
+        description="Verify an issued CSE Society certificate by entering its ID or scanning its QR code."
+      />
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-2xl border border-slate-700 bg-slate-900/80 p-5 shadow-xl sm:flex-row">
+      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
+        <form
+          onSubmit={handleSubmit}
+          className="mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-[#25445b] bg-[#071b2b] p-5 shadow-xl sm:flex-row sm:p-6"
+        >
           <label className="sr-only" htmlFor="certificate-id">Certificate ID</label>
           <input
             id="certificate-id"
@@ -125,26 +150,66 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
             value={certificateId}
             onChange={(event) => setCertificateId(event.target.value)}
             placeholder="IERT-CSE-73915"
-            className="min-w-0 flex-1 rounded-xl border border-slate-600 bg-slate-950 px-4 py-3 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/20"
+            className="min-w-0 flex-1 rounded-xl border border-[#36556b] bg-[#0b2740] px-4 py-3 text-white outline-none transition placeholder:text-slate-400 focus:border-sky-300 focus:ring-2 focus:ring-sky-300/20"
           />
           <button
             type="submit"
             disabled={isLoading}
-            className="rounded-xl bg-blue-500 px-6 py-3 font-semibold text-white transition hover:bg-blue-400 disabled:cursor-wait disabled:opacity-60"
+            className="rounded-xl bg-sky-500 px-6 py-3 font-semibold text-[#071b2b] transition hover:bg-sky-300 disabled:cursor-wait disabled:opacity-60"
           >
             {isLoading ? 'Checking...' : 'Verify certificate'}
           </button>
         </form>
 
         {error && (
-          <div role="alert" className="mt-6 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200">
+          <div
+            role="alert"
+            className="mx-auto mt-6 max-w-3xl rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
+          >
             {error}
           </div>
         )}
 
+        {certificate && isDirectLink && (
+          <section aria-label="Issued certificate preview" className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border border-[#36556b] bg-[#071b2b] shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#25445b] px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-200">Issued document</p>
+                <h2 className="mt-1 text-lg font-semibold text-white">{certificate.recipientName}</h2>
+              </div>
+              <a
+                href={certificate.certificateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex rounded-lg border border-sky-300/40 bg-sky-300/10 px-4 py-2 text-sm font-semibold text-sky-100 transition hover:bg-sky-300/20"
+              >
+                Open full certificate
+              </a>
+            </div>
+            {previewUrl ? (
+              <div className="bg-[#0b2740] p-3 sm:p-5">
+                <iframe
+                  title={`Issued certificate for ${certificate.recipientName}`}
+                  src={previewUrl}
+                  loading="eager"
+                  referrerPolicy="no-referrer"
+                  className="h-[80vh] min-h-[640px] max-h-[1200px] w-full rounded-lg border border-[#36556b] bg-white"
+                />
+              </div>
+            ) : (
+              <p className="p-6 text-sm leading-6 text-slate-300">
+                The certificate preview is unavailable here. Use “Open full certificate” to view the issued document.
+              </p>
+            )}
+          </section>
+        )}
+
         {certificate && (
-          <section aria-live="polite" className="mt-8 overflow-hidden rounded-2xl border border-emerald-500/40 bg-slate-900/80">
-            <div className="border-b border-slate-700 p-6">
+          <section
+            aria-live="polite"
+            className="mx-auto mt-8 max-w-3xl overflow-hidden rounded-2xl border border-emerald-500/40 bg-[#071b2b] shadow-xl"
+          >
+            <div className="border-b border-[#25445b] p-6">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-300">Certificate verified</p>
               <h2 className="mt-3 text-2xl font-bold text-white">{certificate.recipientName}</h2>
               <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
@@ -164,49 +229,29 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
                 )}
               </dl>
             </div>
-
-            {previewUrl && (
-              <div className="border-b border-slate-700 bg-slate-950 p-3 sm:p-5">
-                <iframe
-                  title={`Issued certificate for ${certificate.recipientName}`}
-                  src={previewUrl}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="h-[32rem] w-full rounded-lg border border-slate-700 bg-white"
-                />
-              </div>
-            )}
-
-            <div className="p-5">
-              <a
-                href={certificate.certificateUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex rounded-lg border border-blue-400/40 bg-blue-500/10 px-4 py-2.5 text-sm font-semibold text-blue-100 transition hover:bg-blue-500/20"
-              >
-                Open issued certificate
-              </a>
-            </div>
           </section>
         )}
 
         {member && (
-          <section aria-label="Verified society member details" className="mt-6 rounded-2xl border border-slate-700 bg-slate-900/80 p-5 shadow-xl sm:p-6">
+          <section
+            aria-label="Verified society member details"
+            className="mx-auto mt-6 max-w-3xl rounded-2xl border border-[#25445b] bg-[#071b2b] p-5 shadow-xl sm:p-6"
+          >
             <div className="flex items-center gap-4">
               <MemberAvatar
                 name={member.name}
                 profileImage={member.profileImage}
                 alt={`${member.name} profile photograph`}
-                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-blue-300/40 bg-blue-500/15 text-xl font-semibold text-blue-100"
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-sky-300/40 bg-sky-500/15 text-xl font-semibold text-sky-100"
               />
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Verified Society Member</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">Verified Society Member</p>
                 <h2 className="mt-1 truncate text-xl font-bold text-white">{member.name}</h2>
                 <p className="mt-1 text-sm text-slate-400">{displayRole}</p>
               </div>
             </div>
 
-            <dl className="mt-6 grid gap-4 border-t border-slate-700 pt-5 text-sm sm:grid-cols-2">
+            <dl className="mt-6 grid gap-4 border-t border-[#25445b] pt-5 text-sm sm:grid-cols-2">
               <div>
                 <dt className="text-slate-400">Branch / year</dt>
                 <dd className="mt-1 font-medium text-white">
@@ -236,7 +281,7 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
                 href={member.idCardUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-5 inline-flex rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-blue-400/60 hover:bg-blue-500/10"
+                className="mt-5 inline-flex rounded-lg border border-[#36556b] px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-sky-300/60 hover:bg-sky-500/10"
               >
                 Open Society ID card
               </a>

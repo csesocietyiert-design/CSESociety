@@ -236,7 +236,7 @@ export default function AdminDashboard({ user }: { user: User }) {
           </div>
         </Link>
 
-        <Link href="/dashboard/certificates">
+        <Link href="/certificates">
           <div className="backdrop-blur-md bg-gradient-to-br from-purple-600/20 to-purple-700/10 border border-purple-500/30 rounded-lg p-6 hover:border-purple-400/50 transition-all duration-200 cursor-pointer hover:scale-105 transform">
             <p className="text-slate-400 text-sm font-medium mb-2">Certificates</p>
             <p className="text-4xl font-bold text-white">{stats.totalCertificates}</p>

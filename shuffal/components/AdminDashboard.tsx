@@ -19,7 +19,7 @@ export default function AdminDashboard({ role }: AdminDashboardProps) {
     { label: 'Registrations', href: '/dashboard/registrations' },
     { label: 'Attendance', href: '/dashboard/attendance' },
     { label: 'Announcements', href: '/dashboard/announcements' },
-    { label: 'Certificates', href: '/dashboard/certificates' },
+    { label: 'Certificate verification', href: '/certificates' },
     { label: 'Reports', href: '/dashboard/reports' },
     { label: 'Society Activities', href: '/dashboard/activities' },
     { label: 'Profile', href: '/dashboard/profile' },
