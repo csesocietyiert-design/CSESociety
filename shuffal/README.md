@@ -28,8 +28,9 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 ## Certificate Verification
 
 - Public certificate lookup is available at `/certificates`; QR links open `/certificates/<certificate-id>` and display the verified recipient details and issued certificate.
-- Apply `supabase/migrations/050_create_issued_certificates.sql` in the Supabase SQL Editor. It creates a separate `issued_certificates` table and inserts the 70 confirmed issued records. Phone numbers, email addresses, participant IDs, and payment details are not stored in this verification table.
-- Public lookups use the server-side service role and are rate-limited; direct public table access remains disabled by row-level security.
+- Apply `supabase/migrations/050_create_issued_certificates.sql` and then `supabase/migrations/051_link_issued_certificates_to_verified_members.sql` in the Supabase SQL Editor. They create the issued-certificate records, correct the branch/year values, and link verified Society members to their user records.
+- When a certificate belongs to a verified Society member, the page also displays their name, branch/year, Society ID, AKTU roll number (when available), verified role, photograph, and ID card link. Certificate records without a verified member match show only certificate details.
+- Phone numbers, email addresses, and payment details are not published. Public lookups use the server-side service role, are rate-limited, and do not enable direct public table access.
 
 ## Society Circulars
 

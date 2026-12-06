@@ -2,6 +2,18 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import MemberAvatar from '@/components/MemberAvatar';
+
+type SocietyProfile = {
+  name: string;
+  branch: string;
+  year: number | null;
+  societyId: string;
+  aktuRollNumber: string | null;
+  role: string;
+  profileImage: string | null;
+  idCardUrl: string | null;
+};
 
 type IssuedCertificate = {
   certificateId: string;
@@ -9,6 +21,7 @@ type IssuedCertificate = {
   participantType: string;
   branchYear: string | null;
   certificateUrl: string;
+  societyProfile: SocietyProfile | null;
 };
 
 type LookupResponse = {
@@ -86,6 +99,11 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
   const error = lookup.error ?? '';
   const isLoading = lookup.status === 'loading';
   const previewUrl = certificate ? getDrivePreviewUrl(certificate.certificateUrl) : null;
+  const member = certificate?.societyProfile;
+  const displayRole = member?.role
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 
   return (
     <main className="min-h-screen px-4 py-16 sm:px-6">
@@ -169,6 +187,60 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
                 Open issued certificate
               </a>
             </div>
+          </section>
+        )}
+
+        {member && (
+          <section aria-label="Verified society member details" className="mt-6 rounded-2xl border border-slate-700 bg-slate-900/80 p-5 shadow-xl sm:p-6">
+            <div className="flex items-center gap-4">
+              <MemberAvatar
+                name={member.name}
+                profileImage={member.profileImage}
+                alt={`${member.name} profile photograph`}
+                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-blue-300/40 bg-blue-500/15 text-xl font-semibold text-blue-100"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Verified Society Member</p>
+                <h2 className="mt-1 truncate text-xl font-bold text-white">{member.name}</h2>
+                <p className="mt-1 text-sm text-slate-400">{displayRole}</p>
+              </div>
+            </div>
+
+            <dl className="mt-6 grid gap-4 border-t border-slate-700 pt-5 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-slate-400">Branch / year</dt>
+                <dd className="mt-1 font-medium text-white">
+                  {member.branch}{member.year ? ` / Year ${member.year}` : ''}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-400">Society ID</dt>
+                <dd className="mt-1 font-mono font-semibold text-white">{member.societyId}</dd>
+              </div>
+              {member.aktuRollNumber && (
+                <div>
+                  <dt className="text-slate-400">AKTU roll number</dt>
+                  <dd className="mt-1 font-mono font-medium text-white">{member.aktuRollNumber}</dd>
+                </div>
+              )}
+              {displayRole && (
+                <div>
+                  <dt className="text-slate-400">Role</dt>
+                  <dd className="mt-1 font-medium text-white">{displayRole}</dd>
+                </div>
+              )}
+            </dl>
+
+            {member.idCardUrl && (
+              <a
+                href={member.idCardUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-100 transition hover:border-blue-400/60 hover:bg-blue-500/10"
+              >
+                Open Society ID card
+              </a>
+            )}
           </section>
         )}
       </div>
