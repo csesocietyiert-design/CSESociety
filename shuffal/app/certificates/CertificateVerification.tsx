@@ -161,7 +161,7 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
             spellCheck={false}
             value={certificateId}
             onChange={(event) => setCertificateId(event.target.value)}
-            placeholder="IERT-CSE-73915"
+            placeholder="IERT-CSE-XXXXX"
             className="min-w-0 flex-1 rounded-xl border border-[#36556b] bg-[#0b2740] px-4 py-3 text-white outline-none transition placeholder:text-slate-400 focus:border-sky-300 focus:ring-2 focus:ring-sky-300/20"
           />
           <button
@@ -234,7 +234,7 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
                   <dd className="mt-1 font-medium text-white">{certificate.participantType}</dd>
                 </div>
                 <div>
-                  <dt className="text-slate-400">Issue date</dt>
+                  <dt className="text-slate-400">Issued date</dt>
                   <dd className="mt-1 font-medium text-white">{formatIssueDate(certificate.issueDate)}</dd>
                 </div>
                 {certificate.branchYear && (
