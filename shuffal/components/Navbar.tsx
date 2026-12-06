@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { enableNotificationSound, useMembershipProfileImage, useRealtimeNotifications } from '@/lib/hooks';
 import MemberAvatar from './MemberAvatar';
 
@@ -127,6 +128,19 @@ export default function Navbar({ user, onMenuClick }: NavbarProps) {
               {currentTime}
             </span>
           </div>
+
+          <Link
+            href="/certificates"
+            aria-label="Certificate verification"
+            title="Certificate verification"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 text-sky-200 transition hover:border-sky-400/50 hover:bg-sky-500/20 sm:px-3"
+          >
+            <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <circle cx="12" cy="8" r="5" strokeWidth="1.8" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="m8.5 12-1 8 4.5-2.5 4.5 2.5-1-8" />
+            </svg>
+            <span className="hidden text-sm font-semibold sm:inline">Certificates</span>
+          </Link>
 
           <button 
             ref={notificationButtonRef}
