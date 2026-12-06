@@ -4,6 +4,7 @@ import { enforceRateLimits, rateLimitIp } from '@/lib/rate-limit';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const ISSUED_CERTIFICATES_ISSUE_DATE = '2026-11-24';
 
 type SocietyProfile = {
   name: string;
@@ -119,6 +120,7 @@ export async function GET(
         recipientName: data.recipient_name,
         participantType: data.participant_type,
         branchYear: data.branch_year,
+        issueDate: ISSUED_CERTIFICATES_ISSUE_DATE,
         certificateUrl: data.certificate_url,
         societyProfile,
       },

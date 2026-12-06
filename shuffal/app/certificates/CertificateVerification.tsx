@@ -21,6 +21,7 @@ type IssuedCertificate = {
   recipientName: string;
   participantType: string;
   branchYear: string | null;
+  issueDate: string;
   certificateUrl: string;
   societyProfile: SocietyProfile | null;
 };
@@ -62,6 +63,17 @@ function getDrivePreviewUrl(certificateUrl: string) {
   } catch {
     return null;
   }
+}
+
+function formatIssueDate(issueDate: string) {
+  const date = new Date(`${issueDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return issueDate;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 export default function CertificateVerification({ initialId = '' }: { initialId?: string }) {
@@ -220,6 +232,10 @@ export default function CertificateVerification({ initialId = '' }: { initialId?
                 <div>
                   <dt className="text-slate-400">Participant type</dt>
                   <dd className="mt-1 font-medium text-white">{certificate.participantType}</dd>
+                </div>
+                <div>
+                  <dt className="text-slate-400">Issue date</dt>
+                  <dd className="mt-1 font-medium text-white">{formatIssueDate(certificate.issueDate)}</dd>
                 </div>
                 {certificate.branchYear && (
                   <div>
